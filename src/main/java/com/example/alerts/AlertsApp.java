@@ -12,40 +12,25 @@ public class AlertsApp {
     }
 }
 
-interface Subscriber {
-    String name();
-    void receive(String topic, String message);
-}
-
-class Student implements Subscriber {
-    private final String name;
-
-    Student(String name) { this.name = name; }
-
-    public String name() { return name; }
-
-    public void receive(String topic, String message) {
-        System.out.println("To " + name + ": [" + topic + "] " + message);
-    }
-}
-
 class AlertBroker {
-    private final Map<String, Map<String, Subscriber>> topics = new HashMap<>();
+    private final Map<String, Set<String>> topics = new HashMap<>();
 
-    void join(String topic, Subscriber s) {
-        if (!topics.containsKey(topic)) topics.put(topic, new HashMap<>());
-        topics.get(topic).put(s.name(), s);
+    void join(String topic, String student) {
+        if (!topics.containsKey(topic)) topics.put(topic, new HashSet<>());
+        topics.get(topic).add(student);
     }
 
-    void leave(String topic, String name) {
-        Map<String, Subscriber> subs = topics.get(topic);
-        if (subs != null) subs.remove(name);
+    void leave(String topic, String student) {
+        Set<String> subs = topics.get(topic);
+        if (subs != null) subs.remove(student);
     }
 
     int publish(String topic, String message) {
-        Map<String, Subscriber> subs = topics.get(topic);
+        Set<String> subs = topics.get(topic);
         if (subs == null) return 0;
-        for (Subscriber s : subs.values()) s.receive(topic, message);
+        for (String student : subs) {
+            System.out.println("To " + student + ": [" + topic + "] " + message);
+        }
         return subs.size();
     }
 }
@@ -56,7 +41,7 @@ class AlertsController {
 
     @PostMapping("/subscribe")
     public String subscribe(@RequestParam String topic, @RequestParam String student) {
-        broker.join(topic, new Student(student));
+        broker.join(topic, student);
         return student + " joined " + topic;
     }
 
