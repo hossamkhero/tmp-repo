@@ -2,10 +2,8 @@ package com.example.alerts;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.stereotype.Component;
 import org.springframework.web.bind.annotation.*;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
 
 @SpringBootApplication
 public class AlertsApp {
@@ -15,71 +13,56 @@ public class AlertsApp {
 }
 
 interface Subscriber {
-    String getName();
+    String name();
     void receive(String topic, String message);
 }
 
-class StudentSubscriber implements Subscriber {
+class Student implements Subscriber {
     private final String name;
 
-    public StudentSubscriber(String name) {
-        this.name = name;
-    }
+    Student(String name) { this.name = name; }
 
-    @Override
-    public String getName() {
-        return name;
-    }
+    public String name() { return name; }
 
-    @Override
     public void receive(String topic, String message) {
         System.out.println("To " + name + ": [" + topic + "] " + message);
     }
 }
 
-@Component
 class AlertBroker {
-    private final Map<String, Map<String, Subscriber>> topics = new ConcurrentHashMap<>();
+    private final Map<String, Map<String, Subscriber>> topics = new HashMap<>();
 
-    public void subscribe(String topic, Subscriber subscriber) {
-        topics.computeIfAbsent(topic, k -> new ConcurrentHashMap<>())
-              .put(subscriber.getName(), subscriber);
+    void join(String topic, Subscriber s) {
+        topics.computeIfAbsent(topic, k -> new LinkedHashMap<>()).put(s.name(), s);
     }
 
-    public void unsubscribe(String topic, String studentName) {
-        Map<String, Subscriber> subscribers = topics.get(topic);
-        if (subscribers != null) {
-            subscribers.remove(studentName);
-        }
+    void leave(String topic, String name) {
+        Map<String, Subscriber> subs = topics.get(topic);
+        if (subs != null) subs.remove(name);
     }
 
-    public int publish(String topic, String message) {
-        Collection<Subscriber> subscribers = topics.getOrDefault(topic, Map.of()).values();
-        for (Subscriber subscriber : subscribers) {
-            subscriber.receive(topic, message);
-        }
-        return subscribers.size();
+    int publish(String topic, String message) {
+        Map<String, Subscriber> subs = topics.get(topic);
+        if (subs == null) return 0;
+        for (Subscriber s : subs.values()) s.receive(topic, message);
+        return subs.size();
     }
 }
 
 @RestController
 class AlertsController {
-    private final AlertBroker broker;
-
-    public AlertsController(AlertBroker broker) {
-        this.broker = broker;
-    }
+    private final AlertBroker broker = new AlertBroker();
 
     @PostMapping("/subscribe")
     public String subscribe(@RequestParam String topic, @RequestParam String student) {
-        broker.subscribe(topic, new StudentSubscriber(student));
-        return student + " subscribed to " + topic;
+        broker.join(topic, new Student(student));
+        return student + " joined " + topic;
     }
 
     @PostMapping("/unsubscribe")
     public String unsubscribe(@RequestParam String topic, @RequestParam String student) {
-        broker.unsubscribe(topic, student);
-        return student + " unsubscribed from " + topic;
+        broker.leave(topic, student);
+        return student + " left " + topic;
     }
 
     @PostMapping("/alerts")
