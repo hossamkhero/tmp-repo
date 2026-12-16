@@ -33,7 +33,8 @@ class AlertBroker {
     private final Map<String, Map<String, Subscriber>> topics = new HashMap<>();
 
     void join(String topic, Subscriber s) {
-        topics.computeIfAbsent(topic, k -> new LinkedHashMap<>()).put(s.name(), s);
+        if (!topics.containsKey(topic)) topics.put(topic, new HashMap<>());
+        topics.get(topic).put(s.name(), s);
     }
 
     void leave(String topic, String name) {
